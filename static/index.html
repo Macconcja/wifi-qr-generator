@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WiFi QR Code Generator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .card {
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+      padding: 40px;
+      width: 100%;
+      max-width: 440px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+      font-weight: 700;
+      color: #1a1a2e;
+      margin-bottom: 8px;
+    }
+
+    p.subtitle {
+      font-size: 0.9rem;
+      color: #6b7280;
+      margin-bottom: 32px;
+    }
+
+    .form-group {
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 6px;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 10px 14px;
+      border: 1.5px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      color: #1a1a2e;
+      background: #f9fafb;
+      transition: border-color 0.2s;
+      outline: none;
+    }
+
+    input:focus, select:focus {
+      border-color: #6366f1;
+      background: #fff;
+    }
+
+    .password-wrapper {
+      position: relative;
+    }
+
+    .password-wrapper input {
+      padding-right: 44px;
+    }
+
+    .toggle-password {
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: #9ca3af;
+      font-size: 1.1rem;
+      padding: 0;
+    }
+
+    .toggle-password:hover { color: #6366f1; }
+
+    button.generate-btn {
+      width: 100%;
+      padding: 12px;
+      background: #6366f1;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s, transform 0.1s;
+      margin-top: 4px;
+    }
+
+    button.generate-btn:hover { background: #4f46e5; }
+    button.generate-btn:active { transform: scale(0.98); }
+    button.generate-btn:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    .error {
+      color: #ef4444;
+      font-size: 0.85rem;
+      margin-top: 12px;
+      display: none;
+    }
+
+    .result {
+      margin-top: 32px;
+      text-align: center;
+      display: none;
+    }
+
+    .result img {
+      width: 200px;
+      height: 200px;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+    }
+
+    .result p {
+      font-size: 0.85rem;
+      color: #6b7280;
+      margin: 12px 0 16px;
+    }
+
+    .download-btn {
+      display: inline-block;
+      padding: 10px 24px;
+      background: #10b981;
+      color: #fff;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      transition: background 0.2s;
+    }
+
+    .download-btn:hover { background: #059669; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>WiFi QR Generator</h1>
+    <p class="subtitle">Generate a scannable QR code to share your WiFi network.</p>
+
+    <form id="qrForm">
+      <div class="form-group">
+        <label for="ssid">Network Name (SSID)</label>
+        <input type="text" id="ssid" placeholder="e.g. MyHomeNetwork" required />
+      </div>
+
+      <div class="form-group">
+        <label for="security">Security Type</label>
+        <select id="security">
+          <option value="WPA">WPA / WPA2</option>
+          <option value="WEP">WEP</option>
+          <option value="nopass">None (open network)</option>
+        </select>
+      </div>
+
+      <div class="form-group" id="passwordGroup">
+        <label for="password">Password</label>
+        <div class="password-wrapper">
+          <input type="password" id="password" placeholder="Enter WiFi password" />
+          <button type="button" class="toggle-password" id="togglePassword">👁</button>
+        </div>
+      </div>
+
+      <button type="submit" class="generate-btn" id="generateBtn">Generate QR Code</button>
+      <p class="error" id="errorMsg"></p>
+    </form>
+
+    <div class="result" id="result">
+      <img id="qrImage" src="" alt="QR Code" />
+      <p>Scan with your phone's camera to connect instantly.</p>
+      <a id="downloadLink" class="download-btn" download="wifi-qrcode.png">Download PNG</a>
+    </div>
+  </div>
+
+  <script>
+    const form = document.getElementById("qrForm");
+    const securitySelect = document.getElementById("security");
+    const passwordGroup = document.getElementById("passwordGroup");
+    const togglePassword = document.getElementById("togglePassword");
+    const passwordInput = document.getElementById("password");
+    const generateBtn = document.getElementById("generateBtn");
+    const errorMsg = document.getElementById("errorMsg");
+    const result = document.getElementById("result");
+    const qrImage = document.getElementById("qrImage");
+    const downloadLink = document.getElementById("downloadLink");
+
+    securitySelect.addEventListener("change", () => {
+      passwordGroup.style.display = securitySelect.value === "nopass" ? "none" : "block";
+    });
+
+    togglePassword.addEventListener("click", () => {
+      const isPassword = passwordInput.type === "password";
+      passwordInput.type = isPassword ? "text" : "password";
+      togglePassword.textContent = isPassword ? "🙈" : "👁";
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const ssid = document.getElementById("ssid").value.trim();
+      const security = securitySelect.value;
+      const password = security === "nopass" ? "" : passwordInput.value;
+
+      errorMsg.style.display = "none";
+      result.style.display = "none";
+      generateBtn.disabled = true;
+      generateBtn.textContent = "Generating...";
+
+      try {
+        const response = await fetch("/generate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ssid, password, security }),
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          throw new Error(data.error || "Something went wrong");
+        }
+
+        qrImage.src = data.image;
+        downloadLink.href = data.image;
+        result.style.display = "block";
+      } catch (err) {
+        errorMsg.textContent = err.message;
+        errorMsg.style.display = "block";
+      } finally {
+        generateBtn.disabled = false;
+        generateBtn.textContent = "Generate QR Code";
+      }
+    });
+  </script>
+</body>
+</html>
